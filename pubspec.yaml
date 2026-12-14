@@ -24,16 +24,16 @@ flutter:
   uses-material-design: true
 
   assets:
-    - assets/images/splash.png
     - assets/images/launch.png
+    - assets/images/splash.png
+    - assets/images/7.png
+    - assets/images/transparent.png
 
 flutter_native_splash:
-  color: "#F4EAFB"
-  image: assets/images/splash.png
+  color: "#F4EAFB"      # launch.png ke background wala rang
   android: true
   ios: true
 
   android_12:
     color: "#F4EAFB"
-    image: assets/images/splash.png
-    icon_background_color: "#F4EAFB"
+    image: assets/images/transparent.png

@@ -3,4 +3,4 @@ android: true
 ios: true
 web: false
 
-color: "#000000"
+background_image:"assets/images"
