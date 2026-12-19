@@ -2,15 +2,14 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_native_splash/flutter_native_splash.dart';
 
+import 'join_page.dart';
+
 Future<void> main() async {
   final binding = WidgetsFlutterBinding.ensureInitialized();
 
-  // Keep the native (white) splash on screen until we remove it ourselves.
   FlutterNativeSplash.preserve(widgetsBinding: binding);
-
   SystemChrome.setEnabledSystemUIMode(SystemUiMode.immersiveSticky);
 
-  // White screen stays for 1 second in total.
   await Future.delayed(const Duration(seconds: 1));
   FlutterNativeSplash.remove();
 
@@ -44,7 +43,7 @@ Route<T> fadeRoute<T>(Widget page) {
 }
 
 // ---------------------------------------------------------------------------
-// FIRST: LAUNCH SCREEN (SHIELD IMAGE)
+// FIRST: LAUNCH SCREEN
 // ---------------------------------------------------------------------------
 
 class LaunchScreen extends StatefulWidget {
@@ -63,9 +62,6 @@ class _LaunchScreenState extends State<LaunchScreen> {
     if (_started) return;
     _started = true;
 
-    // Load next screen's image in advance so there is no flicker.
-    precacheImage(const AssetImage('assets/images/splash.png'), context);
-
     Future.delayed(const Duration(milliseconds: 2200), () {
       if (!mounted) return;
       Navigator.pushReplacement(context, fadeRoute(const SplashScreen()));
@@ -77,7 +73,6 @@ class _LaunchScreenState extends State<LaunchScreen> {
     return Scaffold(
       backgroundColor: const Color(0xFFF0E0FD),
       body: SizedBox.expand(
-        // Image gently fades in and zooms slightly.
         child: TweenAnimationBuilder<double>(
           tween: Tween(begin: 0.0, end: 1.0),
           duration: const Duration(milliseconds: 1200),
@@ -102,7 +97,7 @@ class _LaunchScreenState extends State<LaunchScreen> {
 }
 
 // ---------------------------------------------------------------------------
-// SECOND: SPLASH SCREEN (SAFERIDE IMAGE + PROGRESS BAR)
+// SECOND: LOADING SCREEN
 // ---------------------------------------------------------------------------
 
 class SplashScreen extends StatefulWidget {
@@ -114,8 +109,12 @@ class SplashScreen extends StatefulWidget {
 
 class _SplashScreenState extends State<SplashScreen>
     with SingleTickerProviderStateMixin {
+  static const _purple = Color(0xFF2E1065);
+  static const _pink = Color(0xFFE879C6);
+
   late final AnimationController _controller;
   late final Animation<double> _progress;
+  late final Animation<double> _textFade;
 
   @override
   void initState() {
@@ -126,12 +125,19 @@ class _SplashScreenState extends State<SplashScreen>
       duration: const Duration(milliseconds: 3000),
     );
 
-    // Starts fast, slows down at the end: feels more natural than linear.
     _progress = CurvedAnimation(parent: _controller, curve: Curves.easeInOut);
+
+    _textFade = CurvedAnimation(
+      parent: _controller,
+      curve: const Interval(0.0, 0.25, curve: Curves.easeOut),
+    );
 
     _controller.forward().whenComplete(() {
       if (!mounted) return;
-      Navigator.pushReplacement(context, fadeRoute(const WelcomeScreen()));
+      Navigator.pushReplacement(
+        context,
+        fadeRoute(const OnboardingScreen1()),
+      );
     });
   }
 
@@ -143,313 +149,499 @@ class _SplashScreenState extends State<SplashScreen>
 
   @override
   Widget build(BuildContext context) {
-    final bottomPadding = MediaQuery.of(context).padding.bottom;
+    const bg = Color(0xFFF0E0FD);
 
     return Scaffold(
-      backgroundColor: const Color(0xFFF0E0FD),
-      body: Stack(
-        fit: StackFit.expand,
-        children: [
-          // Image stays above the progress bar and is never cropped.
-          Padding(
-            padding: EdgeInsets.only(bottom: 110 + bottomPadding),
-            child: Image.asset(
-              'assets/images/splash.png',
-              fit: BoxFit.contain,
-            ),
-          ),
-          Positioned(
-            bottom: 40 + bottomPadding,
-            left: 40,
-            right: 40,
-            child: AnimatedBuilder(
-              animation: _progress,
-              builder: (context, child) {
-                return FancyProgressBar(value: _progress.value);
-              },
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-}
+      backgroundColor: bg,
+      body: LayoutBuilder(
+        builder: (context, constraints) {
+          final w = constraints.maxWidth;
+          final h = constraints.maxHeight;
 
-// ---------------------------------------------------------------------------
-// WELCOME SCREEN
-// ---------------------------------------------------------------------------
+          final imgH = w * 2576 / 1450;
+          final imgTop = -imgH * 0.08;
+          final imgBottom = imgTop + imgH;
+          final shieldBottom = imgTop + imgH * 0.646;
 
-class WelcomeScreen extends StatelessWidget {
-  const WelcomeScreen({super.key});
-
-  static const _purple = Color(0xFF2E1065);
-  static const _pink = Color(0xFFF2607F);
-
-  @override
-  Widget build(BuildContext context) {
-    final bottomPadding = MediaQuery.of(context).padding.bottom;
-
-    return Scaffold(
-      backgroundColor: const Color(0xFFF0E0FD),
-      body: Stack(
-        fit: StackFit.expand,
-        children: [
-          // Illustration at the bottom
-          Align(
-            alignment: Alignment.bottomCenter,
-            child: Padding(
-              padding: EdgeInsets.only(bottom: 90 + bottomPadding),
-              child: Image.asset(
-                'assets/images/7.png',
-                fit: BoxFit.fitWidth,
-              ),
-            ),
-          ),
-
-          // Title and tagline at the top
-          SafeArea(
-            child: Padding(
-              padding: const EdgeInsets.only(top: 48),
-              child: Column(
-                children: const [
-                  Text.rich(
-                    TextSpan(
-                      children: [
-                        TextSpan(
-                          text: 'Safe',
-                          style: TextStyle(color: _purple),
-                        ),
-                        TextSpan(
-                          text: 'Ride',
-                          style: TextStyle(color: _pink),
-                        ),
-                      ],
-                    ),
-                    style: TextStyle(
-                      fontSize: 40,
-                      fontWeight: FontWeight.w800,
-                    ),
-                  ),
-                  SizedBox(height: 10),
-                  Text(
-                    'Move Freely. Travel Confidently.',
-                    style: TextStyle(
-                      color: _purple,
-                      fontSize: 15,
-                      letterSpacing: 0.3,
-                    ),
-                  ),
-                ],
-              ),
-            ),
-          ),
-
-          // Get Started button
-          Positioned(
-            left: 24,
-            right: 24,
-            bottom: 24 + bottomPadding,
-            child: GestureDetector(
-              onTap: () {
-                // TODO: go to Login / Register screen
-              },
-              child: Container(
-                height: 56,
-                alignment: Alignment.center,
-                decoration: BoxDecoration(
-                  borderRadius: BorderRadius.circular(28),
-                  gradient: const LinearGradient(
-                    colors: [Color(0xFF6C3CF0), Color(0xFF8E24AA)],
-                  ),
-                  boxShadow: const [
-                    BoxShadow(
-                      color: Color(0x556C3CF0),
-                      blurRadius: 14,
-                      offset: Offset(0, 6),
-                    ),
-                  ],
-                ),
-                child: const Text(
-                  'Get Started  →',
-                  style: TextStyle(
-                    color: Colors.white,
-                    fontSize: 17,
-                    fontWeight: FontWeight.w700,
-                  ),
-                ),
-              ),
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-// ---------------------------------------------------------------------------
-// FANCY PROGRESS BAR: gradient + moving stripes + percentage bubble
-// ---------------------------------------------------------------------------
-
-class FancyProgressBar extends StatelessWidget {
-  const FancyProgressBar({
-    super.key,
-    required this.value, // 0.0 to 1.0
-    this.height = 12,
-    this.startColor = const Color(0xFF6C3CF0),
-    this.endColor = const Color(0xFFFF8AD8),
-  });
-
-  final double value;
-  final double height;
-  final Color startColor;
-  final Color endColor;
-
-  static const double _bubble = 36;
-
-  @override
-  Widget build(BuildContext context) {
-    final v = value.clamp(0.0, 1.0);
-    final percent = (v * 100).round();
-
-    return LayoutBuilder(
-      builder: (context, constraints) {
-        final width = constraints.maxWidth;
-        final fillWidth = width * v;
-        final bubbleLeft = (fillWidth - _bubble / 2).clamp(0.0, width - _bubble);
-
-        return SizedBox(
-          height: _bubble + 14 + height,
-          child: Stack(
-            clipBehavior: Clip.none,
+          return Stack(
             children: [
-              // Grey track
+              if (imgBottom < h)
+                Positioned(
+                  top: imgBottom - 1,
+                  left: 0,
+                  right: 0,
+                  bottom: 0,
+                  child: const ColoredBox(color: bg),
+                ),
               Positioned(
+                top: imgTop,
                 left: 0,
                 right: 0,
-                bottom: 0,
-                height: height,
-                child: DecoratedBox(
-                  decoration: BoxDecoration(
-                    color: const Color(0xFFDADADA),
-                    borderRadius: BorderRadius.circular(height),
-                  ),
+                height: imgH,
+                child: Image.asset(
+                  'assets/images/launch.png',
+                  fit: BoxFit.fitWidth,
                 ),
               ),
-
-              // Gradient fill with moving stripes
+              if (imgBottom < h)
+                Positioned(
+                  top: imgBottom - 140,
+                  left: 0,
+                  right: 0,
+                  height: 140,
+                  child: const DecoratedBox(
+                    decoration: BoxDecoration(
+                      gradient: LinearGradient(
+                        begin: Alignment.topCenter,
+                        end: Alignment.bottomCenter,
+                        colors: [Color(0x00F0E0FD), bg],
+                      ),
+                    ),
+                  ),
+                ),
               Positioned(
+                top: shieldBottom + 20,
                 left: 0,
-                bottom: 0,
-                height: height,
-                width: fillWidth,
-                child: ClipRRect(
-                  borderRadius: BorderRadius.circular(height),
-                  child: Stack(
-                    fit: StackFit.expand,
-                    children: [
-                      DecoratedBox(
-                        decoration: BoxDecoration(
-                          gradient: LinearGradient(
-                            colors: [startColor, endColor],
-                          ),
+                right: 0,
+                child: FadeTransition(
+                  opacity: _textFade,
+                  child: Column(
+                    children: const [
+                      Text.rich(
+                        TextSpan(
+                          children: [
+                            TextSpan(
+                              text: 'Safe',
+                              style: TextStyle(color: _purple),
+                            ),
+                            TextSpan(
+                              text: 'Ride',
+                              style: TextStyle(color: _pink),
+                            ),
+                          ],
+                        ),
+                        style: TextStyle(
+                          fontSize: 38,
+                          fontWeight: FontWeight.w800,
                         ),
                       ),
-                      CustomPaint(painter: _StripePainter(offset: v * 400)),
+                      SizedBox(height: 8),
+                      Text(
+                        'Move Freely. Travel Confidently.',
+                        style: TextStyle(
+                          color: _purple,
+                          fontSize: 13,
+                          letterSpacing: 0.3,
+                        ),
+                      ),
                     ],
                   ),
                 ),
               ),
-
-              // Percentage bubble with a small pointer
               Positioned(
-                left: bubbleLeft,
-                bottom: height + 2,
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Container(
-                      width: _bubble,
-                      height: _bubble,
-                      alignment: Alignment.center,
-                      decoration: BoxDecoration(
-                        shape: BoxShape.circle,
-                        color: endColor,
-                        border: Border.all(color: Colors.white, width: 3),
-                        boxShadow: const [
-                          BoxShadow(
-                            color: Color(0x33000000),
-                            blurRadius: 6,
-                            offset: Offset(0, 2),
-                          ),
-                        ],
-                      ),
-                      child: Text(
-                        '$percent%',
-                        style: const TextStyle(
-                          color: Colors.white,
-                          fontSize: 11,
-                          fontWeight: FontWeight.w700,
-                        ),
-                      ),
+                bottom: h * 0.17,
+                left: 0,
+                right: 0,
+                child: FadeTransition(
+                  opacity: _textFade,
+                  child: Center(
+                    child: AnimatedBuilder(
+                      animation: _progress,
+                      builder: (context, child) {
+                        return SoftProgressBar(
+                          value: _progress.value,
+                          width: 130,
+                        );
+                      },
                     ),
-                    CustomPaint(
-                      size: const Size(12, 7),
-                      painter: _PointerPainter(color: endColor),
-                    ),
-                  ],
+                  ),
                 ),
               ),
             ],
-          ),
-        );
-      },
+          );
+        },
+      ),
     );
   }
 }
 
-class _StripePainter extends CustomPainter {
-  _StripePainter({required this.offset});
+class SoftProgressBar extends StatelessWidget {
+  const SoftProgressBar({
+    super.key,
+    required this.value,
+    this.width = 180,
+    this.height = 6,
+  });
 
-  final double offset;
+  final double value;
+  final double width;
+  final double height;
+
+ 
+ 
 
   @override
-  void paint(Canvas canvas, Size size) {
-    final paint = Paint()..color = Colors.white.withValues(alpha: 0.28);
-    const stripe = 8.0;
-    const gap = 16.0;
-
-    for (double x = -size.height * 2 + (offset % gap);
-        x < size.width + size.height;
-        x += gap) {
-      final path = Path()
-        ..moveTo(x, size.height)
-        ..lineTo(x + size.height, 0)
-        ..lineTo(x + size.height + stripe, 0)
-        ..lineTo(x + stripe, size.height)
-        ..close();
-      canvas.drawPath(path, paint);
-    }
+  Widget build(BuildContext context) {
+    return Container(
+      width: width,
+      height: height,
+      decoration: BoxDecoration(
+        color: const Color(0xFFD9C4F5),
+        borderRadius: BorderRadius.circular(height),
+      ),
+      alignment: Alignment.centerLeft,
+      child: FractionallySizedBox(
+        widthFactor: value.clamp(0.0, 1.0),
+        child: Container(
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(height),
+            color: const Color(0xFF6C3CF0),
+          ),
+        ),
+      ),
+    );
   }
-
-  @override
-  bool shouldRepaint(covariant _StripePainter old) => old.offset != offset;
 }
 
-class _PointerPainter extends CustomPainter {
-  _PointerPainter({required this.color});
+    
 
-  final Color color;
+// ---------------------------------------------------------------------------
+// ONBOARDING 1
+// ---------------------------------------------------------------------------
+
+class OnboardingScreen1 extends StatelessWidget {
+  const OnboardingScreen1({super.key});
 
   @override
+  Widget build(BuildContext context) {
+    return _OnboardingTemplate(
+      image: 'assets/images/onboarding1.png',
+      pageIndex: 0,
+      title: 'Your Safety,\nOur Priority',
+      description: 'Plan a ride and keep yourself safe\nwith trusted features.',
+      buttonText: 'Next  →',
+      onSkip: () =>
+          Navigator.pushReplacement(context, fadeRoute(const JoinPage())),
+      onNext: () =>
+          Navigator.push(context, fadeRoute(const OnboardingScreen2())),
+    );
+  }
+}
+
+// ---------------------------------------------------------------------------
+// ONBOARDING 2
+// ---------------------------------------------------------------------------
+
+class OnboardingScreen2 extends StatelessWidget {
+  const OnboardingScreen2({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    return _OnboardingTemplate(
+      image: 'assets/images/onboarding2.png',
+      pageIndex: 1,
+      title: 'Three Routes,\nYou Choose',
+      description: 'Compare routes, check safety, and\npick the safest one.',
+      buttonText: 'Next  →',
+      onSkip: () =>
+          Navigator.pushReplacement(context, fadeRoute(const JoinPage())),
+      onNext: () =>
+          Navigator.push(context, fadeRoute(const OnboardingScreen3())),
+    );
+  }
+}
+
+// ---------------------------------------------------------------------------
+// ONBOARDING 3
+// ---------------------------------------------------------------------------
+
+class OnboardingScreen3 extends StatelessWidget {
+  const OnboardingScreen3({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    return _OnboardingTemplate(
+      image: 'assets/images/onboarding3.png',
+      pageIndex: 2,
+      title: 'Help When\nYou Need It',
+      description: 'Get instant support in emergencies\nand stay connected.',
+      buttonText: 'Get Started',
+      onSkip: () =>
+          Navigator.pushReplacement(context, fadeRoute(const JoinPage())),
+      onNext: () =>
+          Navigator.pushReplacement(context, fadeRoute(const JoinPage())),
+    );
+  }
+}
+
+// ---------------------------------------------------------------------------
+// FINAL SCREEN
+// ---------------------------------------------------------------------------
+
+class FinalScreen extends StatelessWidget {
+  const FinalScreen({super.key});
+
+  static const _purple = Color(0xFF2E1065);
+  static const _pink = Color(0xFFE879C6);
+
+  @override
+  Widget build(BuildContext context) {
+    final bottomPadding = MediaQuery.of(context).padding.bottom;
+
+    return Scaffold(
+      body: Container(
+        decoration: const BoxDecoration(
+          gradient: LinearGradient(
+            begin: Alignment.topCenter,
+            end: Alignment.bottomCenter,
+            colors: [Color(0xFFF7EEFF), Color(0xFFF0E0FD), Color(0xFFE6D2FB)],
+          ),
+        ),
+        child: SafeArea(
+          child: Column(
+            children: [
+              const Spacer(flex: 3),
+              const Icon(Icons.favorite_border,
+                  size: 56, color: Color(0xFF6C3CF0)),
+              const SizedBox(height: 18),
+              const Text.rich(
+                TextSpan(
+                  children: [
+                    TextSpan(text: 'Safe', style: TextStyle(color: _purple)),
+                    TextSpan(text: 'Ride', style: TextStyle(color: _pink)),
+                  ],
+                ),
+                style: TextStyle(fontSize: 42, fontWeight: FontWeight.w800),
+              ),
+              const SizedBox(height: 10),
+              const Text(
+                'A Safer Journey Together',
+                style: TextStyle(
+                  color: _purple,
+                  fontSize: 18,
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+              const SizedBox(height: 10),
+              CustomPaint(
+                size: const Size(110, 14),
+                painter: _SquigglePainter(),
+              ),
+              const Spacer(flex: 4),
+              Padding(
+                padding: EdgeInsets.fromLTRB(24, 0, 24, 24 + bottomPadding),
+                child: _GradientButton(
+                  text: 'Get Started',
+                  onTap: () => Navigator.pushReplacement(
+                    context,
+                    fadeRoute(const JoinPage()),
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+// ---------------------------------------------------------------------------
+// SHARED WIDGETS
+// ---------------------------------------------------------------------------
+
+class _OnboardingTemplate extends StatelessWidget {
+  const _OnboardingTemplate({
+    required this.image,
+    required this.pageIndex,
+    required this.title,
+    required this.description,
+    required this.buttonText,
+    required this.onSkip,
+    required this.onNext,
+  });
+
+  final String image;
+  final int pageIndex;
+  final String title;
+  final String description;
+  final String buttonText;
+  final VoidCallback onSkip;
+  final VoidCallback onNext;
+
+  static const _purple = Color(0xFF2E1065);
+  static const _grey = Color(0xFF6B5B8A);
+
+  @override
+  Widget build(BuildContext context) {
+    final bottomPadding = MediaQuery.of(context).padding.bottom;
+
+    return Scaffold(
+      body: Container(
+        decoration: const BoxDecoration(
+          gradient: LinearGradient(
+            begin: Alignment.topCenter,
+            end: Alignment.bottomCenter,
+            colors: [Color(0xFFF7EEFF), Color(0xFFF0E0FD), Color(0xFFE6D2FB)],
+          ),
+        ),
+        child: SafeArea(
+          child: Column(
+            children: [
+              Align(
+                alignment: Alignment.centerRight,
+                child: Padding(
+                  padding: const EdgeInsets.only(top: 8, right: 12),
+                  child: TextButton(
+                    onPressed: onSkip,
+                    child: const Text(
+                      'Skip',
+                      style: TextStyle(
+                        color: Color(0xFF6C3CF0),
+                        fontSize: 15,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+              Expanded(
+                flex: 5,
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 24),
+                  child: Image.asset(
+                    image,
+                    fit: BoxFit.contain,
+                    errorBuilder: (_, _, _) => const Center(
+                      child: Icon(Icons.image_outlined,
+                          size: 80, color: Color(0xFFCDB6F2)),
+                    ),
+                  ),
+                ),
+              ),
+              _PageDots(index: pageIndex, count: 3),
+              const SizedBox(height: 28),
+              Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 32),
+                child: Column(
+                  children: [
+                    Text(
+                      title,
+                      textAlign: TextAlign.center,
+                      style: const TextStyle(
+                        color: _purple,
+                        fontSize: 30,
+                        height: 1.2,
+                        fontWeight: FontWeight.w800,
+                      ),
+                    ),
+                    const SizedBox(height: 14),
+                    Text(
+                      description,
+                      textAlign: TextAlign.center,
+                      style: const TextStyle(
+                        color: _grey,
+                        fontSize: 15,
+                        height: 1.45,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              const Spacer(flex: 1),
+              Padding(
+                padding: EdgeInsets.fromLTRB(24, 0, 24, 24 + bottomPadding),
+                child: _GradientButton(text: buttonText, onTap: onNext),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _PageDots extends StatelessWidget {
+  const _PageDots({required this.index, required this.count});
+
+  final int index;
+  final int count;
+
+  @override
+  Widget build(BuildContext context) {
+    return Row(
+      mainAxisAlignment: MainAxisAlignment.center,
+      children: List.generate(count, (i) {
+        final active = i == index;
+        return AnimatedContainer(
+          duration: const Duration(milliseconds: 300),
+          margin: const EdgeInsets.symmetric(horizontal: 3),
+          width: active ? 22 : 8,
+          height: 8,
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(8),
+            color: active ? const Color(0xFF6C3CF0) : const Color(0xFFCDB6F2),
+          ),
+        );
+      }),
+    );
+  }
+}
+
+class _GradientButton extends StatelessWidget {
+  const _GradientButton({required this.text, required this.onTap});
+
+  final String text;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return GestureDetector(
+      onTap: onTap,
+      child: Container(
+        height: 56,
+        alignment: Alignment.center,
+        decoration: BoxDecoration(
+          borderRadius: BorderRadius.circular(28),
+         color: const Color(0xFF6C3CF0),
+          boxShadow: const [
+            BoxShadow(
+              color: Color(0x556C3CF0),
+              blurRadius: 14,
+              offset: Offset(0, 6),
+            ),
+          ],
+        ),
+        child: Text(
+          text,
+          style: const TextStyle(
+            color: Colors.white,
+            fontSize: 17,
+            fontWeight: FontWeight.w700,
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _SquigglePainter extends CustomPainter {
+  @override
   void paint(Canvas canvas, Size size) {
-    final path = Path()
-      ..moveTo(0, 0)
-      ..lineTo(size.width, 0)
-      ..lineTo(size.width / 2, size.height)
-      ..close();
-    canvas.drawPath(path, Paint()..color = color);
+    final paint = Paint()
+      ..color = const Color(0xFF6C3CF0)
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 2.5
+      ..strokeCap = StrokeCap.round;
+
+    final path = Path()..moveTo(0, size.height / 2);
+    path.cubicTo(size.width * 0.15, 0, size.width * 0.3, size.height,
+        size.width * 0.5, size.height / 2);
+    path.cubicTo(size.width * 0.7, 0, size.width * 0.85, size.height,
+        size.width, size.height / 2);
+    canvas.drawPath(path, paint);
   }
 
   @override
-  bool shouldRepaint(covariant _PointerPainter old) => old.color != color;
+  bool shouldRepaint(covariant CustomPainter old) => false;
 }

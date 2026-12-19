@@ -28,7 +28,11 @@ flutter:
     - assets/images/splash.png
     - assets/images/7.png
     - assets/images/transparent.png
-
+    - assets/images/onboarding1.png
+    - assets/images/onboarding2.png
+    - assets/images/onboarding3.png
+    - assets/images/jp.webp
+    - assets/images/jp2.webp
 flutter_native_splash:
   color: "#F4EAFB"      # launch.png ke background wala rang
   android: true
